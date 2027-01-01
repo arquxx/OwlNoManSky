@@ -1,0 +1,26 @@
+{
+  "id": "steam_deck",
+  "name": "Steam Deck / Handheld 45 FPS",
+  "description": "1280x800 Borderless, FSR 2 Balanced, 45 FPS cap, Motion Blur 0, tuned for handheld pacing & battery.",
+  "values": {
+    "FullScreen": "false",
+    "Borderless": "true",
+    "ResolutionWidth": "1280",
+    "ResolutionHeight": "800",
+    "VsyncEx": "Off",
+    "MaxframeRate": "45",
+    "GraphicsDetail.AntiAliasing": "FFXSR2",
+    "GraphicsDetail.FFXSR2Quality": "Balanced",
+    "GraphicsDetail.TextureQuality.GraphicDetail": "Enhanced",
+    "GraphicsDetail.ShadowQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.ReflectionsQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.VolumetricsQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.PlanetQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.TerrainTessellation.GraphicDetail": "Low",
+    "GraphicsDetail.WaterQuality.GraphicDetail": "Low",
+    "GraphicsDetail.AmbientOcclusion": "GTAO_Low",
+    "GraphicsDetail.AnisotropyLevel": "8",
+    "MotionBlurStrength": "0.000000",
+    "ShowRequirementsWarnings": "false"
+  }
+}

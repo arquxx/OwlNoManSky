@@ -1,0 +1,26 @@
+{
+  "id": "ultra_wide",
+  "name": "Ultra Visuals & Wide FOV",
+  "description": "Ultra textures, shadows, reflections & planet detail, 16x AF, wider 3rd/1st-person FOV, zero blur.",
+  "values": {
+    "FullScreen": "false",
+    "Borderless": "true",
+    "VsyncEx": "Off",
+    "GraphicsDetail.TextureQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.ShadowQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.ReflectionsQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.VolumetricsQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.PlanetQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.TerrainTessellation.GraphicDetail": "Ultra",
+    "GraphicsDetail.WaterQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.BaseQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.AmbientOcclusion": "GTAO_Ultra",
+    "GraphicsDetail.AnisotropyLevel": "16",
+    "FoVOnFoot": "105.000000",
+    "FoVInShip": "98.000000",
+    "FoVOnFootFP": "90.000000",
+    "FoVInShipFP": "90.000000",
+    "MotionBlurStrength": "0.000000",
+    "ShowRequirementsWarnings": "false"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "high_fps",
+  "name": "High FPS / Low Stutter",
+  "description": "Lower shadow/volumetric/water load, crisp High textures, Motion Blur 0, optimal CPU threads for smooth planet entry.",
+  "values": {
+    "FullScreen": "false",
+    "Borderless": "true",
+    "VsyncEx": "Off",
+    "GraphicsDetail.TextureQuality.GraphicDetail": "High",
+    "GraphicsDetail.ShadowQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.ReflectionsQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.VolumetricsQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.PlanetQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.TerrainTessellation.GraphicDetail": "Low",
+    "GraphicsDetail.WaterQuality.GraphicDetail": "Low",
+    "GraphicsDetail.BaseQuality.GraphicDetail": "Medium",
+    "GraphicsDetail.AmbientOcclusion": "GTAO_Low",
+    "GraphicsDetail.AnisotropyLevel": "8",
+    "MotionBlurStrength": "0.000000",
+    "TextureStreamingVk": "Auto",
+    "ShowRequirementsWarnings": "false"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "balanced",
+  "name": "Balanced Quality (Recommended)",
+  "description": "Borderless window, V-Sync Off, 16x AF, Motion Blur 0, crisp High settings matching modern NMS v9 MXML.",
+  "values": {
+    "FullScreen": "false",
+    "Borderless": "true",
+    "VsyncEx": "Off",
+    "GraphicsDetail.TextureQuality.GraphicDetail": "High",
+    "GraphicsDetail.ShadowQuality.GraphicDetail": "High",
+    "GraphicsDetail.ReflectionsQuality.GraphicDetail": "High",
+    "GraphicsDetail.VolumetricsQuality.GraphicDetail": "High",
+    "GraphicsDetail.PlanetQuality.GraphicDetail": "High",
+    "GraphicsDetail.TerrainTessellation.GraphicDetail": "Medium",
+    "GraphicsDetail.WaterQuality.GraphicDetail": "Medium",
+    "GraphicsDetail.BaseQuality.GraphicDetail": "High",
+    "GraphicsDetail.AmbientOcclusion": "GTAO_Medium",
+    "GraphicsDetail.AnisotropyLevel": "16",
+    "MotionBlurStrength": "0.000000",
+    "ShowRequirementsWarnings": "false"
+  }
+}

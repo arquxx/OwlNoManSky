@@ -1,0 +1,23 @@
+{
+  "id": "safe_recovery",
+  "name": "Safe Defaults (Crash Recovery)",
+  "description": "Conservative borderless settings, TAA, HDR Off, Low/Standard detail — ideal after Vulkan startup crashes.",
+  "values": {
+    "FullScreen": "false",
+    "Borderless": "true",
+    "ResolutionScale": "1.000000",
+    "VsyncEx": "Off",
+    "HDRMode": "Off",
+    "GraphicsDetail.AntiAliasing": "TAA",
+    "GraphicsDetail.TextureQuality.GraphicDetail": "Low",
+    "GraphicsDetail.ShadowQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.ReflectionsQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.VolumetricsQuality.GraphicDetail": "Standard",
+    "GraphicsDetail.TerrainTessellation.GraphicDetail": "Low",
+    "GraphicsDetail.AmbientOcclusion": "Off",
+    "GraphicsDetail.AnisotropyLevel": "4",
+    "MotionBlurStrength": "0.000000",
+    "NumLowThreads": "2",
+    "ShowRequirementsWarnings": "false"
+  }
+}
