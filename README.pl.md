@@ -6,6 +6,10 @@ Zbudowany w Python 3.12, PyQt6 i Pillow — bez telemetrii, open source, lokalny
 
 ## Najważniejsze funkcje
 
+- **Command Deck, 7 motywów kosmicznych i tryb Łatwy/Zaawansowany:** motywy *Atlas Crimson*, *Anomaly Synthwave*, *Sentinel Amber*, *Euclid Deep Space*, *Korvax Daylight*, *Void Black OLED*, ikony wektorowe i karty presetów jednym kliknięciem.
+- **Centrum Hooków (Nozavolochen + `pyMHF`/`NMS.py`):** instalacja `xinput9_1_0.dll`, zarządzanie `mod.toml`, weryfikacja sygnatur PE `.text` względem `NMS.exe` i katalog pluginów (*Intro Skip*, *Mod Warning Skip*, *Update Notes Skip*, *Nearby Warp Skip*).
+- **Studio QoL i poprawek UX:** wbudowane odwracalne pakiety `.EXML` (*Fast Start*, *Instant UI*, *Architect Build Menu*), wyłączanie białych błysków (`AllowWhiteScreenTransitions`), mostek **Enter/Spacja -> LPM dla menu `X`** (tylko w oknie `NMS.exe`, bezpieczny dla czatu), edytor `GCUSERSETTINGSDATA.MXML` i `TKGAMESETTINGS.MXML`.
+- **Polecane pakiety i eksport/import `.owlnms.json` OwlPack:** zweryfikowane linki Nexus Mods oraz przenośne profile ustawień.
 - **Nowoczesny menedżer modów (NMS 5.50+ Worlds Part II):** zarządza folderami modów i plikami `.pak` w `GAMEDATA/MODS/`, edytuje `GCMODSETTINGS.MXML`, wykrywa konflikty plików i migruje stary układ `PCBANKS/MODS`.
 - **Przeglądarka Nexus Mods i Kolekcje:** wyszukiwanie, sortowanie, przegląd kolekcji i pobieranie (opcjonalny klucz API Premium).
 - **Studio grafiki (`TKGRAPHICSSETTINGS.MXML`):** edytor wizualny, auto-dobór wątków CPU, 5 presetów (w tym Steam Deck 45 FPS) z podglądem różnic i automatyczną kopią zapasową.

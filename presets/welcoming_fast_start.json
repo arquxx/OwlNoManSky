@@ -1,0 +1,32 @@
+{
+  "id": "welcoming_fast_start",
+  "name": "Welcoming Fast-Start (Recommended)",
+  "description": "Balanced High v9 Vulkan visuals, zero blinding white transitions, Instant UI confirmations, motion blur off, and Fast Start + Instant UI QoL packs.",
+  "values": {
+    "FullScreen": "false",
+    "Borderless": "true",
+    "VsyncEx": "Off",
+    "GraphicsDetail.TextureQuality.GraphicDetail": "High",
+    "GraphicsDetail.ShadowQuality.GraphicDetail": "High",
+    "GraphicsDetail.ReflectionsQuality.GraphicDetail": "High",
+    "GraphicsDetail.VolumetricsQuality.GraphicDetail": "High",
+    "GraphicsDetail.PlanetQuality.GraphicDetail": "High",
+    "GraphicsDetail.TerrainTessellation.GraphicDetail": "Medium",
+    "GraphicsDetail.WaterQuality.GraphicDetail": "Medium",
+    "GraphicsDetail.BaseQuality.GraphicDetail": "High",
+    "GraphicsDetail.AmbientOcclusion": "GTAO_Medium",
+    "GraphicsDetail.AnisotropyLevel": "16",
+    "FoVOnFoot": "95.000000",
+    "FoVInShip": "90.000000",
+    "MotionBlurStrength": "0.000000",
+    "ShowRequirementsWarnings": "false"
+  },
+  "user_settings": {
+    "AllowWhiteScreenTransitions": "false",
+    "InstantUIInputs": "true",
+    "InstantUIDelete": "true",
+    "MouseSpringSmoothing": "0",
+    "IncreaseMissionTextContrast": "true"
+  },
+  "qol_packs": ["fast_start", "instant_ui"]
+}

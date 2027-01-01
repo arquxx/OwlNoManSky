@@ -1,0 +1,18 @@
+{
+  "id": "quick_menu_keyboard_pro",
+  "name": "PC Keyboard & Quick-Menu (X) Fix",
+  "description": "Turns on Instant UI Inputs, removes cursor drag, enables the NMS-scoped X Quick-Menu Enter/Space Confirm Bridge, and installs Instant UI .EXML tweaks.",
+  "values": {
+    "Borderless": "true",
+    "MotionBlurStrength": "0.000000"
+  },
+  "user_settings": {
+    "InstantUIInputs": "true",
+    "InstantUIDelete": "true",
+    "MouseSpringSmoothing": "0",
+    "CursorSensitivityMode1": "28",
+    "CursorSensitivityMode2": "28"
+  },
+  "qol_packs": ["instant_ui"],
+  "enable_bridge": true
+}

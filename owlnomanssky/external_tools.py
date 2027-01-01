@@ -192,6 +192,25 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         needs_admin=True,
     ),
     ToolSpec(
+        tool_id="nozavolochen_framework",
+        name="Nozavolochen Runtime Framework",
+        repo="Nozavolochen/framework",
+        license_name="MIT",
+        category="Runtime Hooks & Plugins",
+        description="Shared open-source xinput9_1_0.dll host for spec-driven NMS runtime mods (Intro Skip, Mod Warning Skip, Update Notes Skip, Warp Skip, live ` overlay).",
+        safety_note="Installs xinput9_1_0.dll into Binaries/. On Linux/Proton set WINEDLLOVERRIDES=\"xinput9_1_0=n,b\" %command%.",
+        platforms=("win32", "linux"),
+        allow_prerelease=False,
+        assets_by_platform={
+            "win32": (AssetPattern(r"^Nozavolochen\.Framework\..*\.zip$"), AssetPattern(r"\.zip$")),
+            "linux": (AssetPattern(r"^Nozavolochen\.Framework\..*\.zip$"), AssetPattern(r"\.zip$")),
+        },
+        launch_candidates={
+            "win32": ("xinput9_1_0.dll",),
+            "linux": ("xinput9_1_0.dll",),
+        },
+    ),
+    ToolSpec(
         tool_id="nvidia_profile_inspector",
         name="NVIDIA Profile Inspector",
         repo="Orbmu2k/nvidiaProfileInspector",

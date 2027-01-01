@@ -39,7 +39,7 @@ JUNK_BASENAMES = {".ds_store", "thumbs.db", "desktop.ini"}
 DOC_EXTS = {".md", ".pdf", ".url", ".rtf"}
 DOC_PREFIXES = ("readme", "changelog", "changes", "license", "licence", "credits", "install", "instructions")
 NMS_GAME_DIRS = {"models", "metadata", "textures", "audio", "globals", "language", "materials", "pipelines", "scenes", "shaders", "ui"}
-ROOT_PROXY_FILES = {"dxgi.dll", "d3d11.dll", "d3d12.dll", "reshade.ini", "reshade64.dll", "dxvk.conf"}
+ROOT_PROXY_FILES = {"dxgi.dll", "d3d11.dll", "d3d12.dll", "reshade.ini", "reshade64.dll", "dxvk.conf", "xinput9_1_0.dll"}
 WRAPPER_DIRS = {"mods", "gamedata", "pcbanks", "no man's sky", "nomanssky"}
 
 
@@ -239,14 +239,17 @@ def install_mod_archive(archive_path: Path, game_dir: Path, *, mod_name: str = "
             shutil.copy2(src, dst)
             result.installed_paths.append(dst.relative_to(game_dir).as_posix())
 
-        # 2. Install root proxy / ReShade files into Binaries/
+        # 2. Install root proxy / ReShade / Nozavolochen host files into Binaries/
         for src in proxy_files:
             binaries_dir.mkdir(parents=True, exist_ok=True)
             dst = binaries_dir / src.name
             _backup_if_exists(dst, game_dir, bak_dir, result)
             shutil.copy2(src, dst)
             result.installed_paths.append(dst.relative_to(game_dir).as_posix())
-            result.warnings.append(tr("Installed graphics proxy file to Binaries/: {name}", name=src.name))
+            if src.name.lower() == "xinput9_1_0.dll":
+                result.warnings.append(tr("Installed Nozavolochen/runtime host DLL to Binaries/: {name}", name=src.name))
+            else:
+                result.warnings.append(tr("Installed graphics proxy file to Binaries/: {name}", name=src.name))
 
         # 3. Unpacked modern mod files -> GAMEDATA/MODS/<ModFolder>/
         if other_files:

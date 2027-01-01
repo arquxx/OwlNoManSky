@@ -239,6 +239,10 @@ def nms_game_settings_mxml(game_dir: Path | str) -> Path:
     return nms_settings_dir(game_dir) / "TKGAMESETTINGS.MXML"
 
 
+def nms_user_settings_mxml(game_dir: Path | str) -> Path:
+    return nms_settings_dir(game_dir) / "GCUSERSETTINGSDATA.MXML"
+
+
 def detect_edition_for_path(game_dir: str) -> str:
     low = (game_dir or "").lower()
     if "xboxgames" in low or "modifiablewindowsapps" in low or "windowsapps" in low:
@@ -363,9 +367,14 @@ class AppConfig:
     downloads_dir: str = str(DEFAULT_DOWNLOADS_DIR)
     game_domain: str = "nomanssky"
     game_edition: str = "steam"  # steam | gog | gamepass | linux_proton
-    theme: str = "dark"  # system | light | dark | mojave | amoled
+    theme: str = "atlas"  # system | atlas | anomaly | sentinel | dark | light | amoled (legacy: mojave)
     language: str = "en"  # en | pl
     language_asked: bool = False
+    ui_mode: str = "easy"  # easy | advanced
+    quick_menu_bridge_enabled: bool = False
+    quick_menu_bridge_mode: str = "smart_x"  # smart_x | enter_always
+    quick_menu_bridge_keys: str = "enter_space"  # enter_space | enter_only | space_only
+    welcome_dismissed: bool = False
     nexus_api_key: str = ""
     profiles: list[GameProfile] = field(default_factory=list)
     active_profile_id: str = ""
@@ -432,6 +441,9 @@ def load_config() -> AppConfig:
         "game_edition",
         "theme",
         "language",
+        "ui_mode",
+        "quick_menu_bridge_mode",
+        "quick_menu_bridge_keys",
         "nexus_api_key",
         "active_profile_id",
         "update_skipped_version",
@@ -444,6 +456,8 @@ def load_config() -> AppConfig:
 
     for bkey in (
         "language_asked",
+        "quick_menu_bridge_enabled",
+        "welcome_dismissed",
         "auto_check_updates",
         "update_consent_asked",
         "auto_check_mod_updates",

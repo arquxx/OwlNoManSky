@@ -37,6 +37,8 @@ class InstalledModInfo:
     size_bytes: int = 0
     has_lua_scripts: bool = False
     has_game_files: bool = False
+    has_hook_toml: bool = False
+    has_pymhf_scripts: bool = False
     conflicts_with: list[str] = field(default_factory=list)
     internal_paths: list[str] = field(default_factory=list)
     issues: list[str] = field(default_factory=list)
@@ -130,11 +132,13 @@ def record_installed_mod(
     save_mod_registry(recs, registry_path)
 
 
-def _scan_mod_folder(folder: Path) -> tuple[int, int, bool, bool, list[str], list[str]]:
+def _scan_mod_folder(folder: Path) -> tuple[int, int, bool, bool, bool, bool, list[str], list[str]]:
     file_count = 0
     total_bytes = 0
     has_lua = False
     has_game_files = False
+    has_hook_toml = (folder / "mod.toml").is_file()
+    has_pymhf = (folder / "pymhf.toml").is_file()
     internal: list[str] = []
     issues: list[str] = []
     try:
@@ -149,20 +153,25 @@ def _scan_mod_folder(folder: Path) -> tuple[int, int, bool, bool, list[str], lis
             ext = f.suffix.lower()
             if ext == ".lua":
                 has_lua = True
+            elif ext == ".py":
+                has_pymhf = True
             if ext in GAME_ASSET_EXTS:
                 has_game_files = True
                 rel = f.relative_to(folder).as_posix().lower()
-                # Strip accidental double wrapper folder indicator for conflict matching
                 internal.append(rel)
     except OSError as exc:
         issues.append(str(exc))
 
     if file_count == 0:
         issues.append(tr("Empty mod folder"))
+    elif has_hook_toml:
+        pass  # Valid Nozavolochen runtime hook spec mod
+    elif has_pymhf:
+        if not has_game_files:
+            issues.append(tr("pyMHF / NMS.py Python runtime hook mod"))
     elif has_lua and not has_game_files:
         issues.append(tr("Contains only AMUMSS .lua scripts (not a compiled mod)"))
     elif not has_game_files:
-        # Check for nested .pak inside folder
         try:
             has_nested_pak = any(p.suffix.lower() == ".pak" for p in folder.rglob("*") if p.is_file())
         except OSError:
@@ -171,7 +180,7 @@ def _scan_mod_folder(folder: Path) -> tuple[int, int, bool, bool, list[str], lis
             issues.append(tr("Nested .pak file inside subfolder (move .pak directly to GAMEDATA/MODS)"))
         else:
             issues.append(tr("No recognizable .MBIN/.EXML/.MXML/.DDS files found"))
-    return file_count, total_bytes, has_lua, has_game_files, internal, issues
+    return file_count, total_bytes, has_lua, has_game_files, has_hook_toml, has_pymhf, internal, issues
 
 
 def scan_nms_mods(game_dir: Path) -> ModAuditSummary:
@@ -215,19 +224,22 @@ def scan_nms_mods(game_dir: Path) -> ModAuditSummary:
             if child.name.startswith(".") or child.name.startswith("_OwlNoManSky"):
                 continue
             if child.is_dir():
-                fc, sz, has_lua, has_gf, internal, issues = _scan_mod_folder(child)
+                fc, sz, has_lua, has_gf, has_hook, has_pymhf, internal, issues = _scan_mod_folder(child)
                 cfg_entry = settings_by_name.get(child.name.lower())
+                kind = "hook" if has_hook else ("pymhf" if has_pymhf and not has_gf else "folder")
                 discovered.append(
                     InstalledModInfo(
                         name=child.name,
                         path=child,
-                        kind="folder",
+                        kind=kind,
                         enabled=cfg_entry.enabled if cfg_entry else True,
                         priority=cfg_entry.priority if cfg_entry else 10000,
                         file_count=fc,
                         size_bytes=sz,
                         has_lua_scripts=has_lua,
                         has_game_files=has_gf,
+                        has_hook_toml=has_hook,
+                        has_pymhf_scripts=has_pymhf,
                         internal_paths=internal,
                         issues=issues,
                     )

@@ -403,3 +403,187 @@ def write_mod_settings(path: Path, doc: ModSettingsDoc) -> Path | None:
     atomic_write_text(path, _format_xml(root), allow_readonly_override=False)
     emit("OK", f"Saved {path.name} (DisableAllMods={doc.disable_all_mods}, mods={len(doc.entries)})")
     return bak
+
+
+# ── GCUSERSETTINGSDATA.MXML (UI, Quick-Menu, Comfort & Build Limits) ────────
+
+USER_SETTINGS_SCHEMA: tuple[SettingMeta, ...] = (
+    SettingMeta("InstantUIInputs", "Instant UI Inputs", "UI & Responsiveness", "bool", "Eliminates hold-to-confirm circle delay on supported menus and interactions.", default="false"),
+    SettingMeta("InstantUIDelete", "Instant UI Delete", "UI & Responsiveness", "bool", "Instant discard/delete confirmation without a long hold.", default="true"),
+    SettingMeta("AllowWhiteScreenTransitions", "White Screen Transitions", "UI & Responsiveness", "bool", "Set false to disable blinding white flash transitions during boot, warps, and awakening.", default="true"),
+    SettingMeta("CursorSensitivityMode1", "Menu Cursor Speed", "UI & Responsiveness", "int", "Frontend menu cursor speed (higher feels snappier).", minimum=1, maximum=100, default="15"),
+    SettingMeta("MouseSpringSmoothing", "Mouse Spring Smoothing", "UI & Responsiveness", "int", "Menu/look smoothing (0 = raw direct input).", minimum=0, maximum=100, default="10"),
+    SettingMeta("QuickMenuBuildMenuSwap", "Swap Quick / Build Menu", "UI & Responsiveness", "bool", "Swap Quick Menu and Build Menu trigger behavior.", default="false"),
+    SettingMeta("BaseComplexityLimitsEnabled", "Base Complexity Limits", "Build Menu", "bool", "Set false to remove local base-building complexity limits.", default="true"),
+    SettingMeta("BaseBuildingShowOptionsFromVision", "Build Options From Vision", "Build Menu", "bool", "Target build parts directly from look direction while building.", default="true"),
+    SettingMeta("HUDMinimal", "Minimal Visor HUD", "HUD & Comfort", "bool", "Clean minimal visor HUD.", default="false"),
+    SettingMeta("HUDZoom", "HUD Zoom (%)", "HUD & Comfort", "float", "HUD scale percentage.", minimum=50.0, maximum=130.0, default="90.000000"),
+    SettingMeta("FrontendZoom", "Menu / Inventory Zoom (%)", "HUD & Comfort", "float", "Menu and inventory UI zoom scale.", minimum=50.0, maximum=130.0, default="100.000000"),
+    SettingMeta("HeadBob", "Head Bob", "HUD & Comfort", "bool", "First-person walking head bob.", default="true"),
+    SettingMeta("CamerShakeStrength", "Camera Shake Strength", "HUD & Comfort", "int", "Screen shake intensity (NMS internal key spelling is CamerShakeStrength).", minimum=0, maximum=100, default="10"),
+    SettingMeta("AutoScanDiscoveries", "Auto-Scan Discoveries", "Accessibility", "bool", "Automatically scan flora/fauna/minerals while aiming visor.", default="false"),
+    SettingMeta("IncreaseMissionTextContrast", "High-Contrast Mission Text", "Accessibility", "bool", "Increase contrast of mission and tutorial prompts.", default="false"),
+    SettingMeta("EnableModdingConsole", "Enable Modding Console", "Developer", "bool", "Enable NMS built-in modding console output.", default="false"),
+)
+
+USER_SETTINGS_SCHEMA_BY_KEY: dict[str, SettingMeta] = {m.key: m for m in USER_SETTINGS_SCHEMA}
+
+
+def read_user_settings_properties(path: Path) -> tuple[dict[str, str], ET.Element]:
+    """Read top-level scalar properties from GCUSERSETTINGSDATA.MXML while preserving full XML tree."""
+    root = parse_mxml_root(read_mxml_text(path), path.name)
+    props: dict[str, str] = {}
+    for child in root:
+        if child.tag == "Property" and len(child) == 0 and "name" in child.attrib and "value" in child.attrib:
+            props[child.attrib["name"]] = child.attrib["value"]
+    return props, root
+
+
+def build_updated_user_settings_xml(root: ET.Element, updates: dict[str, str]) -> str:
+    """Clone GCUSERSETTINGSDATA.MXML tree and update only targeted top-level scalar properties."""
+    clone = ET.fromstring(ET.tostring(root, encoding="unicode"))
+    for key, val in updates.items():
+        if not key or "." in key:
+            continue
+        existing = next((c for c in clone if c.tag == "Property" and c.attrib.get("name") == key), None)
+        if existing is not None:
+            if len(existing) == 0:
+                existing.set("value", str(val))
+        else:
+            ET.SubElement(clone, "Property", {"name": key, "value": str(val)})
+    return _format_xml(clone)
+
+
+def write_user_settings_properties(
+    path: Path,
+    updates: dict[str, str],
+    *,
+    allow_readonly_override: bool = False,
+) -> Path | None:
+    """Backup and safely update GCUSERSETTINGSDATA.MXML scalar properties without touching nested lists."""
+    ensure_game_closed(tr("Save GCUSERSETTINGSDATA.MXML"))
+    if path.is_file():
+        _, root = read_user_settings_properties(path)
+        bak = backup_mxml(path)
+    else:
+        root = ET.Element("Data", {"template": "GcUserSettingsData"})
+        bak = None
+    content = build_updated_user_settings_xml(root, updates)
+    atomic_write_text(path, content, allow_readonly_override=allow_readonly_override)
+    emit("OK", f"Saved {path.name} ({len(updates)} user setting(s) updated)")
+    return bak
+
+
+# ── TKGAMESETTINGS.MXML PC Keybinding Unlocker ──────────────────────────────
+
+TK_INPUT_KEYS: dict[str, int] = {
+    "Space": 0x20,
+    "KeyC": 0x43,
+    "KeyE": 0x45,
+    "KeyF": 0x46,
+    "KeyQ": 0x51,
+    "KeyR": 0x52,
+    "KeyX": 0x58,
+    "KeyZ": 0x5A,
+    "Escape": 0x100,
+    "Enter": 0x101,
+    "Tab": 0x116,
+    "Mouse1": 0x127,
+    "Mouse2": 0x128,
+    "Mouse3": 0x129,
+    "Mouse4": 0x12A,
+    "Mouse5": 0x12B,
+}
+
+TK_INPUT_KEY_LABELS: dict[int, str] = {v: k for k, v in TK_INPUT_KEYS.items()}
+
+KEYBIND_ACTIONS: tuple[tuple[str, str, str], ...] = (
+    ("Quick_Action", "Quick Menu: Confirm / Action", "Primary confirm action inside the X Quick Menu."),
+    ("Quick_Back", "Quick Menu: Back / Close", "Cancel or step back in the X Quick Menu."),
+    ("Quick_Left", "Quick Menu: Previous Item", "Cycle left in the X Quick Menu."),
+    ("Quick_Right", "Quick Menu: Next Item", "Cycle right in the X Quick Menu."),
+    ("Fe_Select", "Frontend UI: Select", "Primary menu confirm action."),
+    ("Fe_AltSelect", "Frontend UI: Alternate Select", "Secondary menu confirm action."),
+    ("Fe_MsgSkip", "Frontend UI: Skip Message", "Skip dialog/message prompt."),
+    ("Fe_Back", "Frontend UI: Back", "Step back in frontend menus."),
+    ("Build_Place", "Build Menu: Place Part", "Place selected base part."),
+)
+
+
+def default_game_settings_xml() -> str:
+    root = ET.Element("Data", {"template": "TkGameSettings"})
+    ET.SubElement(root, "Property", {"name": "KeyMapping"})
+    ET.SubElement(root, "Property", {"name": "KeyMapping2"})
+    pad = ET.SubElement(root, "Property", {"name": "LastKnownPadType", "value": "TkPadEnum"})
+    ET.SubElement(pad, "Property", {"name": "Pad", "value": "XBoxOne"})
+    return _format_xml(root)
+
+
+def read_keybindings(path: Path) -> dict[str, int]:
+    """Read custom RemappedKey codes from TKGAMESETTINGS.MXML KeyMapping section."""
+    if not path.is_file():
+        return {}
+    root = parse_mxml_root(read_mxml_text(path), path.name)
+    km = next((c for c in root if c.tag == "Property" and c.attrib.get("name") == "KeyMapping"), None)
+    if km is None:
+        return {}
+    out: dict[str, int] = {}
+    for entry in km:
+        if entry.tag != "Property":
+            continue
+        action = entry.attrib.get("name", "")
+        if not action:
+            continue
+        rk = next((p for p in entry if p.tag == "Property" and p.attrib.get("name") == "RemappedKey"), None)
+        if rk is not None:
+            try:
+                out[action] = int(rk.attrib.get("value", "0"))
+            except ValueError:
+                continue
+    return out
+
+
+def build_updated_keybindings_xml(root: ET.Element, bindings: dict[str, int | None]) -> str:
+    """Clone TkGameSettings XML and safely update/remove KeyMapping entries without corrupting KeyMapping2."""
+    clone = ET.fromstring(ET.tostring(root, encoding="unicode"))
+    km = next((c for c in clone if c.tag == "Property" and c.attrib.get("name") == "KeyMapping"), None)
+    if km is None:
+        km = ET.Element("Property", {"name": "KeyMapping"})
+        clone.insert(0, km)
+
+    for action, code in bindings.items():
+        if not action:
+            continue
+        existing = next((c for c in km if c.tag == "Property" and c.attrib.get("name") == action), None)
+        if code is None:
+            if existing is not None:
+                km.remove(existing)
+            continue
+        if existing is None:
+            existing = ET.SubElement(km, "Property", {"name": action, "value": "GcInputActionMapping"})
+        else:
+            existing.set("value", existing.attrib.get("value") or "GcInputActionMapping")
+        rk = next((p for p in existing if p.tag == "Property" and p.attrib.get("name") == "RemappedKey"), None)
+        if rk is None:
+            rk = ET.SubElement(existing, "Property", {"name": "RemappedKey", "value": str(int(code))})
+        else:
+            rk.set("value", str(int(code)))
+        rp = next((p for p in existing if p.tag == "Property" and p.attrib.get("name") == "RemappedPad"), None)
+        if rp is None:
+            ET.SubElement(existing, "Property", {"name": "RemappedPad", "value": "0"})
+    return _format_xml(clone)
+
+
+def write_keybindings(path: Path, bindings: dict[str, int | None]) -> Path | None:
+    """Backup and safely write RemappedKey overrides into TKGAMESETTINGS.MXML."""
+    ensure_game_closed(tr("Save TKGAMESETTINGS.MXML"))
+    if path.is_file():
+        root = parse_mxml_root(read_mxml_text(path), path.name)
+        bak = backup_mxml(path)
+    else:
+        root = parse_mxml_root(default_game_settings_xml(), path.name)
+        bak = None
+    content = build_updated_keybindings_xml(root, bindings)
+    atomic_write_text(path, content, allow_readonly_override=False)
+    emit("OK", f"Saved {path.name} ({len(bindings)} keybinding override(s))")
+    return bak

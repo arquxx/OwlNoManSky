@@ -45,10 +45,17 @@ class CrashGuardAndUiTests(unittest.TestCase):
         app.setStyleSheet(qss)
         cfg = AppConfig(game_dir="", theme="dark", admin_prompt_asked=True, update_consent_asked=True)
         win = OwlNoManSkyWindow(app, cfg)
-        self.assertEqual(win._stack.count(), 9)
-        for i in range(win._stack.count()):
+        self.assertEqual(win._stack.count(), 12)
+        win.cfg.ui_mode = "advanced"
+        win._rebuild_nav()
+        self.assertEqual(win._nav.count(), 12)
+        for i in range(win._nav.count()):
             win._nav.setCurrentRow(i)
             app.processEvents()
+        win.cfg.ui_mode = "easy"
+        win._rebuild_nav()
+        self.assertEqual(win._nav.count(), 7)
+        win._input_bridge.stop()
         win._sensor_timer.stop()
         win._quitting = True
         win.close()

@@ -1,0 +1,19 @@
+{
+  "id": "master_architect_builder",
+  "name": "Master Architect (Build Menu Overhaul)",
+  "description": "Removes base-building complexity limits, boosts BaseQuality to Ultra, and installs the snappy Architect Build Menu .EXML pack.",
+  "values": {
+    "Borderless": "true",
+    "GraphicsDetail.BaseQuality.GraphicDetail": "Ultra",
+    "GraphicsDetail.TextureQuality.GraphicDetail": "High",
+    "GraphicsDetail.AnisotropyLevel": "16",
+    "RemoveBaseBuildingRestrictions": "true",
+    "MotionBlurStrength": "0.000000"
+  },
+  "user_settings": {
+    "BaseComplexityLimitsEnabled": "false",
+    "BaseBuildingShowOptionsFromVision": "true",
+    "InstantUIInputs": "true"
+  },
+  "qol_packs": ["architect_build"]
+}

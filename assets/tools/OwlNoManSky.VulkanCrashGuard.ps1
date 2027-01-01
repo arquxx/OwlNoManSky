@@ -173,11 +173,16 @@ function Scan-Dumps {
         foreach ($f in $files) {
             if ($seen.ContainsKey($f.FullName)) { continue }
             $seen[$f.FullName] = $true
+            $faultModule = ''
+            if ($f.Name -match 'NMS_crash_[^_]+_([^_@]+@0x[0-9A-Fa-f]+)') {
+                $faultModule = $matches[1]
+            }
             $dumps += [ordered]@{
-                name      = $f.Name
-                path      = $f.FullName
-                sizeBytes = $f.Length
-                modified  = $f.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
+                name        = $f.Name
+                path        = $f.FullName
+                sizeBytes   = $f.Length
+                modified    = $f.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss')
+                faultModule = $faultModule
             }
         }
     }
@@ -193,13 +198,15 @@ function Scan-GameAudit([string]$Root) {
         legacyPaksCount      = 0
         hasDisableModsTxt    = $false
         disableAllModsFlag   = $false
-        graphicsXmlValid     = $false
-        graphicsXmlError     = ''
-        modSettingsXmlValid  = $false
-        fullLogTail          = @()
-        vulkanDozenConflict  = $false
-        vulkanOutOfMemory    = $false
-        vulkanDeviceLost     = $false
+        graphicsXmlValid      = $false
+        graphicsXmlError      = ''
+        modSettingsXmlValid   = $false
+        nozavolochenInstalled = $false
+        nozavolochenLogTail   = @()
+        fullLogTail           = @()
+        vulkanDozenConflict   = $false
+        vulkanOutOfMemory     = $false
+        vulkanDeviceLost      = $false
     }
     if (-not $Root -or -not (Test-Path -LiteralPath $Root)) { return $audit }
     $audit.validGameDir = (Test-Path -LiteralPath (Join-Path $Root 'Binaries\NMS.exe')) -or (Test-Path -LiteralPath (Join-Path $Root 'GAMEDATA'))
@@ -217,6 +224,11 @@ function Scan-GameAudit([string]$Root) {
                     sizeBytes = $item.Length
                 }
             }
+        }
+        $audit.nozavolochenInstalled = Test-Path -LiteralPath (Join-Path $binDir 'xinput9_1_0.dll')
+        $nLogPath = Join-Path $binDir 'nozavolochen.log'
+        if (Test-Path -LiteralPath $nLogPath) {
+            $audit.nozavolochenLogTail = @(Get-Content -LiteralPath $nLogPath -Tail 40 -ErrorAction SilentlyContinue)
         }
         $logPath = Join-Path $binDir 'FullLog.txt'
         if (Test-Path -LiteralPath $logPath) {

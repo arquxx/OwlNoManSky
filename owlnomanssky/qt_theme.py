@@ -836,6 +836,62 @@ def build_qss(mode: str) -> tuple[str, ThemePalette]:
         border: 1px solid {pal.border};
         border-radius: 8px;
     }}
+    QFrame#heroCard {{
+        background-color: {pal.surface};
+        border: 1px solid {pal.accent};
+        border-radius: 10px;
+    }}
+    QFrame#presetCard {{
+        background-color: {pal.card_bg};
+        border: 1px solid {pal.border};
+        border-radius: 9px;
+    }}
+    QFrame#presetCard:hover {{
+        border: 1px solid {pal.accent};
+        background-color: {picked_bg};
+    }}
+    QFrame#quickToggleCard {{
+        background-color: {pal.surface_alt};
+        border: 1px solid {pal.border};
+        border-radius: 8px;
+    }}
+    QLabel#pillOk {{
+        color: {sc["OK"]};
+        border: 1px solid {sc["OK"]};
+        border-radius: 10px;
+        padding: 2px 9px;
+        font-size: 9pt;
+        font-weight: 700;
+    }}
+    QLabel#pillWarn {{
+        color: {sc["WARN"]};
+        border: 1px solid {sc["WARN"]};
+        border-radius: 10px;
+        padding: 2px 9px;
+        font-size: 9pt;
+        font-weight: 700;
+    }}
+    QLabel#pillCrit {{
+        color: {sc["ERROR"]};
+        border: 1px solid {sc["ERROR"]};
+        border-radius: 10px;
+        padding: 2px 9px;
+        font-size: 9pt;
+        font-weight: 700;
+    }}
+    QPushButton#modeToggle {{
+        background-color: {pal.surface_alt};
+        color: {pal.fg};
+        border: 1px solid {pal.border};
+        border-radius: 12px;
+        padding: 4px 12px;
+        font-weight: 700;
+    }}
+    QPushButton#modeToggle:checked {{
+        background-color: {pal.accent};
+        color: {pal.accent_fg};
+        border: 1px solid {pal.accent};
+    }}
     QPushButton#accentButton {{
         background-color: {pal.accent};
         color: {pal.accent_fg};
@@ -846,6 +902,7 @@ def build_qss(mode: str) -> tuple[str, ThemePalette]:
     }}
     QPushButton#accentButton:hover {{
         background-color: {pal.accent_secondary};
+        color: {pal.nav_bg if pal.is_dark else pal.accent_fg};
     }}
     """
     return qss, pal

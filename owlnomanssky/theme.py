@@ -10,13 +10,15 @@ from typing import TYPE_CHECKING, Iterable
 if TYPE_CHECKING:
     import tkinter as tk
 
-THEME_MODES: tuple[str, ...] = ("system", "light", "dark", "mojave", "amoled")
+THEME_MODES: tuple[str, ...] = ("system", "atlas", "anomaly", "sentinel", "dark", "light", "amoled")
 THEME_LABELS: dict[str, str] = {
-    "system": "System",
-    "light": "Light",
-    "dark": "Dark",
-    "mojave": "Mojave Amber",
-    "amoled": "Dark AMOLED",
+    "system": "System (Auto)",
+    "atlas": "Atlas Crimson",
+    "anomaly": "Anomaly Synthwave",
+    "sentinel": "Sentinel Amber",
+    "dark": "Euclid Deep Space",
+    "light": "Korvax Daylight",
+    "amoled": "Void Black OLED",
 }
 LABEL_TO_MODE: dict[str, str] = {v: k for k, v in THEME_LABELS.items()}
 
@@ -58,98 +60,166 @@ LIGHT_PALETTE = ThemePalette(
     name="light",
     is_dark=False,
     ttk_theme="vista",
-    bg="#eaf1f7",
+    bg="#EEF3F8",
     surface="#FFFFFF",
-    surface_alt="#dbe6f0",
-    fg="#0a2142",
-    fg_muted="#43597a",
-    border="#c6d5e4",
-    accent="#0f3a70",
-    accent_fg="#fefeca",
-    select_bg="#f6dc8f",
-    select_fg="#0a2142",
-    button_bg="#dbe6f0",
-    button_active="#c6d7e7",
+    surface_alt="#DCE6F2",
+    fg="#0F172A",
+    fg_muted="#475569",
+    border="#CBD5E1",
+    accent="#0284C7",
+    accent_fg="#FFFFFF",
+    select_bg="#BAE6FD",
+    select_fg="#0F172A",
+    button_bg="#DCE6F2",
+    button_active="#CBD5E1",
     input_bg="#FFFFFF",
-    tab_bg="#dbe6f0",
-    header_bg="#0a2142",
-    header_fg="#fefeca",
-    pill_bg="#173a69",
-    accent_secondary="#ebc04b",
-    row_alt="#f3f7fb",
-    nav_bg="#0a2142",
-    nav_fg="#fefeca",
-    nav_active_bg="#ebc04b",
-    nav_active_fg="#0a2142",
-    nav_hover_bg="#173a69",
+    tab_bg="#E2E8F0",
+    header_bg="#0F172A",
+    header_fg="#F8FAFC",
+    pill_bg="#1E293B",
+    accent_secondary="#E11D48",
+    row_alt="#F8FAFC",
+    nav_bg="#0F172A",
+    nav_fg="#F8FAFC",
+    nav_active_bg="#38BDF8",
+    nav_active_fg="#0F172A",
+    nav_hover_bg="#1E293B",
     card_bg="#FFFFFF",
-    toolbar_bg="#dfe9f2",
+    toolbar_bg="#E2E8F0",
 )
 
-# Vault blue and gold, shared with the landing page (site/assets/style.css).
+# Euclid Deep Space: refined deep space navy with starlight gold and cyan accents.
 DARK_PALETTE = ThemePalette(
     name="dark",
     is_dark=True,
     ttk_theme="clam",
-    bg="#0f2d56",
-    surface="#133360",
-    surface_alt="#1f467a",
-    fg="#f7f5ea",
-    fg_muted="#b9cae0",
-    border="#2c5080",
-    accent="#ebc04b",
-    accent_fg="#0a2142",
-    select_bg="#34598a",
-    select_fg="#fefeca",
-    button_bg="#1f467a",
-    button_active="#2d5890",
-    input_bg="#0c274c",
-    tab_bg="#0a2142",
-    header_bg="#0a2142",
-    header_fg="#fefeca",
-    pill_bg="#173a69",
-    accent_secondary="#f7d472",
-    row_alt="#173a69",
-    nav_bg="#0a2142",
-    nav_fg="#fefeca",
-    nav_active_bg="#ebc04b",
-    nav_active_fg="#0a2142",
-    nav_hover_bg="#173a69",
-    card_bg="#173a69",
-    toolbar_bg="#0c274c",
+    bg="#0B192C",
+    surface="#11243E",
+    surface_alt="#1B365C",
+    fg="#F1F5F9",
+    fg_muted="#9FB3C8",
+    border="#274975",
+    accent="#FBBF24",
+    accent_fg="#0B192C",
+    select_bg="#244B7A",
+    select_fg="#FFFFFF",
+    button_bg="#1B365C",
+    button_active="#274B7D",
+    input_bg="#081424",
+    tab_bg="#07111F",
+    header_bg="#07111F",
+    header_fg="#F8FAFC",
+    pill_bg="#163052",
+    accent_secondary="#38BDF8",
+    row_alt="#142B48",
+    nav_bg="#07111F",
+    nav_fg="#F1F5F9",
+    nav_active_bg="#FBBF24",
+    nav_active_fg="#0B192C",
+    nav_hover_bg="#163052",
+    card_bg="#132946",
+    toolbar_bg="#0D1D33",
 )
 
-MOJAVE_AMBER_PALETTE = ThemePalette(
-    name="mojave",
+# Atlas Crimson: signature OwlNoManSky cosmic dark theme.
+ATLAS_PALETTE = ThemePalette(
+    name="atlas",
     is_dark=True,
     ttk_theme="clam",
-    bg="#150E07",
-    surface="#1E150B",
-    surface_alt="#2B1F11",
-    fg="#FFD584",
-    fg_muted="#BF9356",
-    border="#4F391B",
-    accent="#FFC44D",
-    accent_fg="#150E07",
-    select_bg="#634011",
-    select_fg="#FFF7E6",
-    button_bg="#291D0F",
-    button_active="#3D2B16",
-    input_bg="#0F0A05",
-    tab_bg="#191108",
-    header_bg="#0D0804",
-    header_fg="#FFE4A3",
-    pill_bg="#2E200F",
-    accent_secondary="#FF8C42",
-    row_alt="#24190D",
-    nav_bg="#0A0603",
-    nav_fg="#FFE4A3",
-    nav_active_bg="#FFC44D",
-    nav_active_fg="#0A0603",
-    nav_hover_bg="#2E200F",
-    card_bg="#1F160C",
-    toolbar_bg="#110B05",
+    bg="#0B0E17",
+    surface="#121726",
+    surface_alt="#1B2238",
+    fg="#F3F6FC",
+    fg_muted="#94A3B8",
+    border="#283350",
+    accent="#F43F5E",
+    accent_fg="#FFFFFF",
+    select_bg="#3B1D31",
+    select_fg="#FFFFFF",
+    button_bg="#1B2238",
+    button_active="#26304E",
+    input_bg="#080B12",
+    tab_bg="#070910",
+    header_bg="#070910",
+    header_fg="#F8FAFC",
+    pill_bg="#1E2740",
+    accent_secondary="#38BDF8",
+    row_alt="#151C2F",
+    nav_bg="#070910",
+    nav_fg="#F3F6FC",
+    nav_active_bg="#F43F5E",
+    nav_active_fg="#FFFFFF",
+    nav_hover_bg="#192136",
+    card_bg="#141A2B",
+    toolbar_bg="#0D111C",
 )
+
+# Anomaly Synthwave: Space Anomaly violet and electric cyan palette.
+ANOMALY_PALETTE = ThemePalette(
+    name="anomaly",
+    is_dark=True,
+    ttk_theme="clam",
+    bg="#0E0A1F",
+    surface="#171130",
+    surface_alt="#231A47",
+    fg="#F5F3FF",
+    fg_muted="#A79EC8",
+    border="#362869",
+    accent="#22D3EE",
+    accent_fg="#081018",
+    select_bg="#2B1F5C",
+    select_fg="#FFFFFF",
+    button_bg="#231A47",
+    button_active="#312562",
+    input_bg="#0A0717",
+    tab_bg="#090614",
+    header_bg="#090614",
+    header_fg="#F5F3FF",
+    pill_bg="#261B4D",
+    accent_secondary="#C084FC",
+    row_alt="#1C153B",
+    nav_bg="#090614",
+    nav_fg="#F5F3FF",
+    nav_active_bg="#22D3EE",
+    nav_active_fg="#081018",
+    nav_hover_bg="#1F1740",
+    card_bg="#191336",
+    toolbar_bg="#110C24",
+)
+
+# Sentinel Amber: warm visor amber and crimson-coral alert accents (legacy "mojave" alias).
+SENTINEL_PALETTE = ThemePalette(
+    name="sentinel",
+    is_dark=True,
+    ttk_theme="clam",
+    bg="#12100E",
+    surface="#1B1713",
+    surface_alt="#28221B",
+    fg="#FEF3C7",
+    fg_muted="#C4A47C",
+    border="#4A3B2A",
+    accent="#F59E0B",
+    accent_fg="#12100E",
+    select_bg="#57390E",
+    select_fg="#FFFBEB",
+    button_bg="#28221B",
+    button_active="#3A3025",
+    input_bg="#0D0B09",
+    tab_bg="#0B0908",
+    header_bg="#0B0908",
+    header_fg="#FEF3C7",
+    pill_bg="#2C241B",
+    accent_secondary="#FB7185",
+    row_alt="#211C16",
+    nav_bg="#0B0908",
+    nav_fg="#FEF3C7",
+    nav_active_bg="#F59E0B",
+    nav_active_fg="#12100E",
+    nav_hover_bg="#261F17",
+    card_bg="#1E1914",
+    toolbar_bg="#14110E",
+)
+MOJAVE_AMBER_PALETTE = SENTINEL_PALETTE
 
 AMOLED_PALETTE = ThemePalette(
     name="amoled",
@@ -244,16 +314,20 @@ def detect_windows_dark_mode() -> bool:
 
 
 def resolve_theme(mode: str) -> ThemePalette:
-    normalized = (mode or "system").strip().lower()
+    normalized = (mode or "atlas").strip().lower()
+    if normalized == "atlas":
+        return ATLAS_PALETTE
+    if normalized == "anomaly":
+        return ANOMALY_PALETTE
+    if normalized in ("sentinel", "mojave"):
+        return SENTINEL_PALETTE
     if normalized == "dark":
         return DARK_PALETTE
     if normalized == "light":
         return LIGHT_PALETTE
-    if normalized == "mojave":
-        return MOJAVE_AMBER_PALETTE
     if normalized == "amoled":
         return AMOLED_PALETTE
-    return DARK_PALETTE if detect_windows_dark_mode() else LIGHT_PALETTE
+    return ATLAS_PALETTE if detect_windows_dark_mode() else LIGHT_PALETTE
 
 
 def tier_colors(pal: ThemePalette) -> dict[str, str]:
@@ -272,7 +346,7 @@ def tier_colors(pal: ThemePalette) -> dict[str, str]:
             "Obsolete": "#CF222E",
             "Niche": "#57606A",
         }
-    if pal.name == "mojave":
+    if pal.name in ("sentinel", "mojave"):
         return {
             "Primary": "#FFC44D",
             "Featured": "#FFB642",
@@ -330,7 +404,7 @@ def status_colors(pal: ThemePalette) -> dict[str, str]:
             "OLD_VERSION": "#8C959F",
             "MISSING": "#CF222E",
         }
-    if pal.name == "mojave":
+    if pal.name in ("sentinel", "mojave"):
         return {
             "INFO": "#FFE3B3",
             "DEBUG": "#9E7E52",

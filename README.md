@@ -1,8 +1,19 @@
 # OwlNoManSky
 
-**No Man's Sky Mod Manager, MXML Studio, Save Guard & Vulkan Suite** (Windows & Linux / Steam Deck).
+**The welcoming, community-driven No Man's Sky Mod Manager, Runtime Hook Hub, QoL Studio & Vulkan Optimizer** (Windows & Linux / Steam Deck).
 
 Built with Python 3.12, PyQt6, and Pillow — zero telemetry, open source, local-first.
+
+## Highlights (v1.1.0)
+
+- **Command Deck, 7 Cosmic Themes & Easy/Advanced Mode:** Authentic NMS palettes (*Atlas Crimson*, *Anomaly Synthwave*, *Sentinel Amber*, *Euclid Deep Space*, *Korvax Daylight*, *Void Black OLED*, *System*), 4x supersampled vector icons, instant top-bar theme switcher, and welcoming 1-click preset cards with diff previews.
+- **Runtime Hooks Hub (Nozavolochen + `pyMHF`/`NMS.py`):** First-class **Nozavolochen Framework** (`xinput9_1_0.dll`, MIT) management — the open-source NMS equivalent of `xScal` — with `mod.toml` toggle/setting editing, **read-only PE32+ `.text` pattern verification against `NMS.exe`**, curated plugin catalog (*Intro Skip*, *Mod Warning Skip*, *Update Notes Skip*, *Nearby Warp Skip*, *Bigger Item Grids*), and `pyMHF`/`NMS.py` environment detection.
+- **QoL & Hardcoded Pain-Point Studio:**
+  - **Fast Start & Awakening Relief:** Built-in reversible `_OwlNMS_FastStart_NoGrind` `.EXML` pack (plus AMUMSS `.lua` recipe), optional `SkipTutorial`, and `AllowWhiteScreenTransitions=false` toggle to remove blinding white flashes.
+  - **`X` Quick-Menu Keyboard Confirm Bridge:** Game-window-scoped `Enter`/`Space` -> Left Mouse Click bridge (Smart `X` state machine, chat-safe, `Esc`/RMB disarm, `Ctrl+Shift+X` emergency pause, tray toggle — zero DLL injection).
+  - **Build Menu & Architect Overhaul:** Built-in `_OwlNMS_ArchitectBuildMenu` `.EXML` pack + `BaseComplexityLimitsEnabled=false` and `RemoveBaseBuildingRestrictions=true`.
+  - **`GCUSERSETTINGSDATA.MXML` & `TKGAMESETTINGS.MXML` Editors:** Tree-preserving comfort/UI settings and safe `KeyMapping` unlocker.
+- **Community Curated Packs & `.owlnms.json` OwlPacks:** Live-verified Nexus mod bundles plus portable export/import of settings, keybindings, themes, and QoL packs.
 
 ## Features
 

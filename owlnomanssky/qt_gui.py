@@ -50,6 +50,7 @@ from PyQt6.QtWidgets import (
 
 from . import APP_NAME, GITHUB_REPO, VERSION_NAME, __version__
 from .archive_extract import install_mod_archive
+from .community_packs import COMMUNITY_PACKS, export_owlpack, import_owlpack, summarize_owlpack
 from .config import (
     EDITION_LABELS,
     AppConfig,
@@ -61,7 +62,24 @@ from .config import (
     nms_graphics_mxml,
     nms_mods_dir,
     nms_settings_dir,
+    nms_user_settings_mxml,
     save_config,
+)
+from .hook_manager import (
+    install_catalog_hook_toml,
+    is_nozavolochen_installed,
+    probe_pymhf_status,
+)
+from .hooks_ui import build_hooks_page, refresh_hooks_page
+from .input_bridge import QuickMenuInputBridge
+from .nms_icons import qt_icon
+from .preset_guide import PRESET_GUIDES, guide_for_preset
+from .qol_studio_ui import build_qol_studio_page, refresh_qol_studio
+from .qol_tweaks import (
+    build_pack_preview_text,
+    install_qol_pack,
+    installed_qol_packs,
+    remove_qol_pack,
 )
 from .crash_guard import (
     CrashGuardError,
@@ -84,18 +102,24 @@ from .linux_vulkan import PROTON_LAUNCH_DECK, PROTON_LAUNCH_DESKTOP, STEAM_APP_I
 from .logger import LOG_FILE, emit, emit_exception, log_startup_diagnostics, set_ui_sink
 from .mxml_manager import (
     GRAPHICS_SCHEMA,
+    USER_SETTINGS_SCHEMA,
     backup_mxml,
     build_updated_graphics_xml,
+    build_updated_user_settings_xml,
     is_readonly,
     list_mxml_backups,
     load_preset_files,
     read_graphics_properties,
+    read_keybindings,
     read_mxml_text,
+    read_user_settings_properties,
     recommend_cpu_threads,
     set_readonly,
     unified_diff_text,
     validate_mxml_file,
     write_graphics_properties,
+    write_keybindings,
+    write_user_settings_properties,
 )
 from .nexus_api import (
     GAME_DOMAIN,
@@ -142,7 +166,7 @@ from .system_tools import (
     safe_open_url,
     set_autostart,
 )
-from .theme import THEME_LABELS, THEME_MODES
+from .theme import THEME_LABELS, THEME_MODES, resolve_theme
 from .updater import check_for_updates
 
 
@@ -219,18 +243,28 @@ class OwlNoManSkyWindow(QMainWindow):
         self._watch_handle: WatchStreamHandle | None = None
         self._tray: QSystemTrayIcon | None = None
         self._tray_autostart_act: QAction | None = None
+        self._tray_bridge_act: QAction | None = None
+        self._input_bridge = QuickMenuInputBridge(
+            mode=self.cfg.quick_menu_bridge_mode,
+            keys=self.cfg.quick_menu_bridge_keys,
+            on_toggle_hotkey=lambda active: QTimer.singleShot(0, lambda a=active: self.notify_tray(tr("Quick-Menu Bridge: {s}", s=tr("ACTIVE") if a else tr("PAUSED")))),
+        )
 
         self._mod_summary: ModAuditSummary | None = None
         self._browse_results: list[ModSummary] = []
         self._save_locations: list[SaveLocation] = []
         self._save_backups: list[SaveBackupInfo] = []
         self._gfx_widgets: dict[str, QWidget] = {}
+        self._user_widgets: dict[str, QWidget] = {}
+        self._hook_mods: list[Any] = []
         self._cg_snapshot: dict[str, Any] = {}
         self._photo_entries: list[PhotoEntry] = []
+        self._presets: list[dict[str, Any]] = load_preset_files(_presets_dir())
+        self._nav_specs: list[tuple[str, str, int, bool]] = []
 
         self.setWindowTitle(f"OwlNoManSky {VERSION_NAME}")
-        self.resize(1240, 800)
-        self.setMinimumSize(960, 620)
+        self.resize(1300, 840)
+        self.setMinimumSize(980, 640)
         ico = asset_dir() / "owlnomanssky.ico"
         if ico.is_file():
             self.setWindowIcon(QIcon(str(ico)))
@@ -249,6 +283,13 @@ class OwlNoManSkyWindow(QMainWindow):
         self.refresh_graphics()
         self.refresh_saves()
         self.refresh_tools_table()
+        refresh_qol_studio(self)
+        refresh_hooks_page(self, verify_exe=False)
+        self._refresh_command_deck()
+        if self.cfg.quick_menu_bridge_enabled and sys.platform == "win32":
+            self._input_bridge.start()
+            refresh_qol_studio(self)
+            self._refresh_command_deck()
 
         self._sensor_timer = QTimer(self)
         self._sensor_timer.timeout.connect(self._poll_sensors)
@@ -287,21 +328,20 @@ class OwlNoManSkyWindow(QMainWindow):
         self._nav = QListWidget()
         self._nav.setObjectName("navList")
         self._nav.setIconSize(QSize(18, 18))
-        nav_items = [
-            tr("Mods"),
-            tr("Browse Nexus"),
-            tr("Graphics (MXML)"),
-            tr("Saves"),
-            tr("Crash Guard"),
-            tr("Optimizers"),
-            tr("Gallery"),
-            tr("Tools"),
-            tr("Settings && Logs"),
+        self._nav_specs = [
+            (tr("Command Deck"), "deck", 0, True),
+            (tr("QoL && Pain-Point Fixes"), "qol", 1, True),
+            (tr("Runtime Hooks"), "hooks", 2, False),
+            (tr("Mods"), "mods", 3, True),
+            (tr("Community && Nexus"), "nexus", 4, True),
+            (tr("Graphics && MXML"), "sliders", 5, False),
+            (tr("Saves"), "saves", 6, True),
+            (tr("Crash Guard"), "shield", 7, True),
+            (tr("Optimizers"), "rocket", 8, False),
+            (tr("Gallery"), "gallery", 9, False),
+            (tr("Tools"), "tools", 10, False),
+            (tr("Settings && Logs"), "settings", 11, True),
         ]
-        for label in nav_items:
-            it = QListWidgetItem(label)
-            it.setSizeHint(QSize(180, 36))
-            self._nav.addItem(it)
         self._nav.currentRowChanged.connect(self._on_nav_changed)
         s_lay.addWidget(self._nav, 1)
 
@@ -324,13 +364,30 @@ class OwlNoManSkyWindow(QMainWindow):
 
         # Top header strip
         hdr = QHBoxLayout()
-        self._lbl_page_title = QLabel(tr("Mods"))
+        self._lbl_page_title = QLabel(tr("Command Deck"))
         self._lbl_page_title.setStyleSheet("font-size: 18px; font-weight: 800;")
         hdr.addWidget(self._lbl_page_title)
         hdr.addStretch(1)
         self._lbl_path_badge = QLabel("")
         self._lbl_path_badge.setStyleSheet("font-size:11px;")
         hdr.addWidget(self._lbl_path_badge)
+
+        self._btn_mode_toggle = QPushButton()
+        self._btn_mode_toggle.setObjectName("modeToggle")
+        self._btn_mode_toggle.setCheckable(True)
+        self._btn_mode_toggle.setChecked(self.cfg.ui_mode == "advanced")
+        self._btn_mode_toggle.clicked.connect(self._on_mode_toggle_clicked)
+        hdr.addWidget(self._btn_mode_toggle)
+
+        self._cmb_theme_top = QComboBox()
+        self._cmb_theme_top.setMinimumWidth(145)
+        for m in THEME_MODES:
+            self._cmb_theme_top.addItem(THEME_LABELS[m], m)
+        ti = self._cmb_theme_top.findData(self.cfg.theme if self.cfg.theme in THEME_MODES else "atlas")
+        self._cmb_theme_top.setCurrentIndex(max(0, ti))
+        self._cmb_theme_top.currentIndexChanged.connect(self._on_theme_changed_top)
+        hdr.addWidget(self._cmb_theme_top)
+
         self._cmb_profile_top = QComboBox()
         self._cmb_profile_top.setMinimumWidth(160)
         self._cmb_profile_top.currentIndexChanged.connect(self._on_profile_changed_top)
@@ -338,6 +395,9 @@ class OwlNoManSkyWindow(QMainWindow):
         right.addLayout(hdr)
 
         self._stack = QStackedWidget()
+        self._stack.addWidget(self._build_command_deck_page())
+        self._stack.addWidget(build_qol_studio_page(self))
+        self._stack.addWidget(build_hooks_page(self))
         self._stack.addWidget(self._build_mods_page())
         self._stack.addWidget(self._build_browse_page())
         self._stack.addWidget(self._build_graphics_page())
@@ -359,14 +419,69 @@ class OwlNoManSkyWindow(QMainWindow):
         right.addLayout(foot)
 
         outer.addLayout(right, 1)
-        self._nav.setCurrentRow(0)
+        self._rebuild_nav()
+
+    def _rebuild_nav(self) -> None:
+        pal = resolve_theme(self.cfg.theme)
+        is_adv = self.cfg.ui_mode == "advanced"
+        self._btn_mode_toggle.setText(tr("Advanced Mode") if is_adv else tr("Easy Mode"))
+        self._btn_mode_toggle.setChecked(is_adv)
+        prev_stack_idx = self._stack.currentIndex()
+        self._nav.blockSignals(True)
+        self._nav.clear()
+        select_row = 0
+        for label, icon_key, stack_idx, easy_ok in self._nav_specs:
+            if not is_adv and not easy_ok:
+                continue
+            it = QListWidgetItem(label)
+            it.setData(Qt.ItemDataRole.UserRole, stack_idx)
+            it.setIcon(qt_icon(icon_key, 18, pal.nav_fg))
+            it.setSizeHint(QSize(185, 36))
+            self._nav.addItem(it)
+            if stack_idx == prev_stack_idx:
+                select_row = self._nav.count() - 1
+        self._nav.setCurrentRow(select_row)
+        self._nav.blockSignals(False)
+        self._on_nav_changed(select_row)
+
+    def _on_mode_toggle_clicked(self) -> None:
+        self.cfg.ui_mode = "advanced" if self._btn_mode_toggle.isChecked() else "easy"
+        save_config(self.cfg)
+        self._rebuild_nav()
+        self._set_status(tr("Switched to {m} mode.", m=self.cfg.ui_mode))
+
+    def _on_theme_changed_top(self, _idx: int) -> None:
+        mode = str(self._cmb_theme_top.currentData() or "atlas")
+        self._apply_live_theme(mode)
+
+    def _apply_live_theme(self, mode: str) -> None:
+        self.cfg.theme = mode
+        save_config(self.cfg)
+        qss, pal = build_qss(mode)
+        self._app.setPalette(build_qpalette(pal))
+        self._app.setStyleSheet(qss)
+        if hasattr(self, "_cmb_theme"):
+            idx = self._cmb_theme.findData(mode)
+            if idx >= 0:
+                self._cmb_theme.blockSignals(True)
+                self._cmb_theme.setCurrentIndex(idx)
+                self._cmb_theme.blockSignals(False)
+        if hasattr(self, "_cmb_theme_top"):
+            idx = self._cmb_theme_top.findData(mode)
+            if idx >= 0:
+                self._cmb_theme_top.blockSignals(True)
+                self._cmb_theme_top.setCurrentIndex(idx)
+                self._cmb_theme_top.blockSignals(False)
+        self._rebuild_nav()
 
     def _on_nav_changed(self, row: int) -> None:
-        if 0 <= row < self._stack.count():
-            self._stack.setCurrentIndex(row)
-            item = self._nav.item(row)
-            if item:
-                self._lbl_page_title.setText(item.text().replace("&&", "&"))
+        item = self._nav.item(row) if row >= 0 else None
+        if not item:
+            return
+        stack_idx = item.data(Qt.ItemDataRole.UserRole)
+        if isinstance(stack_idx, int) and 0 <= stack_idx < self._stack.count():
+            self._stack.setCurrentIndex(stack_idx)
+            self._lbl_page_title.setText(item.text().replace("&&", "&"))
 
     def _set_status(self, text: str) -> None:
         self._lbl_status.setText(text)
@@ -405,6 +520,9 @@ class OwlNoManSkyWindow(QMainWindow):
         self.refresh_mods()
         self.refresh_graphics()
         self.refresh_saves()
+        refresh_qol_studio(self)
+        refresh_hooks_page(self, verify_exe=False)
+        self._refresh_command_deck()
 
     def _launch_game(self) -> None:
         if self.cfg.crash_guard_watch_on_launch and sys.platform == "win32" and self._watch_handle is None:
@@ -422,6 +540,298 @@ class OwlNoManSkyWindow(QMainWindow):
             self._set_status(tr("Launching NMS.exe..."))
         else:
             QMessageBox.warning(self, APP_NAME, tr("No valid No Man's Sky executable or launch URL configured."))
+
+    # ── Page 0: Command Deck (Welcoming Home Hub) ────────────────────────────
+
+    def _build_command_deck_page(self) -> QWidget:
+        host = QWidget()
+        lay = QVBoxLayout(host)
+        lay.setSpacing(12)
+
+        hero = QFrame()
+        hero.setObjectName("heroCard")
+        hl = QVBoxLayout(hero)
+        hl.setContentsMargins(18, 16, 18, 16)
+        hl.setSpacing(8)
+        top_r = QHBoxLayout()
+        tcol = QVBoxLayout()
+        t_lbl = QLabel(tr("No Man's Sky — Ready, Fast & Friction-Free"))
+        t_lbl.setStyleSheet("font-size: 20px; font-weight: 800;")
+        tcol.addWidget(t_lbl)
+        self._lbl_deck_summary = QLabel("")
+        self._lbl_deck_summary.setWordWrap(True)
+        tcol.addWidget(self._lbl_deck_summary)
+        top_r.addLayout(tcol, 1)
+        b_bk = QPushButton(tr("Backup Saves Now"))
+        b_bk.setObjectName("accentButton")
+        b_bk.clicked.connect(self._backup_selected_save)
+        b_exp = QPushButton(tr("Export OwlPack"))
+        b_exp.clicked.connect(self._export_owlpack_dialog)
+        b_imp = QPushButton(tr("Import OwlPack"))
+        b_imp.clicked.connect(self._import_owlpack_dialog)
+        top_r.addWidget(b_bk)
+        top_r.addWidget(b_exp)
+        top_r.addWidget(b_imp)
+        hl.addLayout(top_r)
+
+        pills = QHBoxLayout()
+        self._lbl_pill_mods = QLabel("")
+        self._lbl_pill_hooks = QLabel("")
+        self._lbl_pill_bridge = QLabel("")
+        self._lbl_pill_qol = QLabel("")
+        for p in (self._lbl_pill_mods, self._lbl_pill_hooks, self._lbl_pill_bridge, self._lbl_pill_qol):
+            pills.addWidget(p)
+        pills.addStretch(1)
+        hl.addLayout(pills)
+        lay.addWidget(hero)
+
+        qt_card, qtl = _card(tr("Instant Pain-Point Fixes"))
+        grid_sw = QGridLayout()
+        self.chk_deck_bridge = QCheckBox(tr("X Quick-Menu Enter/Space -> LMB Confirm Bridge"))
+        self.chk_deck_bridge.toggled.connect(self._on_bridge_toggled)
+        self.chk_deck_white = QCheckBox(tr("Disable Blinding White-Screen Transitions"))
+        self.chk_deck_white.clicked.connect(lambda c: self._quick_update_user_setting("AllowWhiteScreenTransitions", "false" if c else "true"))
+        self.chk_deck_instant = QCheckBox(tr("Instant UI Inputs (No Hold-to-Confirm Delay)"))
+        self.chk_deck_instant.clicked.connect(lambda c: self._quick_update_user_setting("InstantUIInputs", "true" if c else "false"))
+        self.chk_deck_build = QCheckBox(tr("Remove Base Complexity Limits"))
+        self.chk_deck_build.clicked.connect(lambda c: self._quick_update_user_setting("BaseComplexityLimitsEnabled", "false" if c else "true"))
+        grid_sw.addWidget(self.chk_deck_bridge, 0, 0)
+        grid_sw.addWidget(self.chk_deck_white, 0, 1)
+        grid_sw.addWidget(self.chk_deck_instant, 1, 0)
+        grid_sw.addWidget(self.chk_deck_build, 1, 1)
+        qtl.addLayout(grid_sw)
+        lay.addWidget(qt_card)
+
+        p_head = QLabel(tr("One-Click Experience Presets (Diff Preview Before Every Write)"))
+        p_head.setStyleSheet("font-size: 14px; font-weight: 800;")
+        lay.addWidget(p_head)
+        pg = QGridLayout()
+        pg.setSpacing(10)
+        pal = resolve_theme(self.cfg.theme)
+        for idx, preset in enumerate(self._presets):
+            pid = str(preset.get("id") or "")
+            guide = guide_for_preset(pid)
+            card = QFrame()
+            card.setObjectName("presetCard")
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(12, 10, 12, 10)
+            cl.setSpacing(5)
+            hr = QHBoxLayout()
+            il = QLabel()
+            ic = qt_icon(guide.icon if guide else "spark", 20, pal.accent)
+            il.setPixmap(ic.pixmap(20, 20))
+            hr.addWidget(il)
+            tl = QLabel(f"<b>{html.escape(guide.title if guide else str(preset.get('name', pid)))}</b>")
+            hr.addWidget(tl, 1)
+            cl.addLayout(hr)
+            desc = QLabel(guide.tagline if guide else str(preset.get("description", "")))
+            desc.setWordWrap(True)
+            cl.addWidget(desc)
+            if guide:
+                gf = QLabel(f"<span style='opacity:0.78'>{html.escape(guide.good_for)}</span>")
+                gf.setWordWrap(True)
+                cl.addWidget(gf)
+            btn = QPushButton(tr("Preview && Apply"))
+            btn.setObjectName("accentButton" if (guide and guide.featured) else "")
+            btn.clicked.connect(lambda _=False, pr=preset: self._apply_preset_dict(pr))
+            cl.addWidget(btn)
+            pg.addWidget(card, idx // 2, idx % 2)
+        lay.addLayout(pg)
+        lay.addStretch(1)
+        return _scroll(host)
+
+    def _refresh_command_deck(self) -> None:
+        if not hasattr(self, "_lbl_deck_summary"):
+            return
+        gd = self.cfg.game_dir
+        valid = is_valid_nms_dir(gd)
+        if valid:
+            self._lbl_deck_summary.setText(tr("Active install: {p} ({ed}) | {n} save backup(s) stored", p=gd, ed=EDITION_LABELS.get(self.cfg.game_edition, self.cfg.game_edition), n=len(self._save_backups)))
+        else:
+            self._lbl_deck_summary.setText(tr("Select your No Man's Sky folder in Settings to unlock presets, QoL packs, and runtime hooks."))
+
+        mods_n = len(self._mod_summary.mods) if self._mod_summary else 0
+        self._lbl_pill_mods.setText(tr("{n} mod(s)", n=mods_n))
+        self._lbl_pill_mods.setObjectName("pillOk" if valid else "pillWarn")
+
+        hz = valid and is_nozavolochen_installed(gd)
+        self._lbl_pill_hooks.setText(tr("Nozavolochen: ON") if hz else tr("Nozavolochen: OFF"))
+        self._lbl_pill_hooks.setObjectName("pillOk" if hz else "pillWarn")
+
+        br = self._input_bridge.is_running
+        self._lbl_pill_bridge.setText(tr("X Bridge: ACTIVE") if br else tr("X Bridge: OFF"))
+        self._lbl_pill_bridge.setObjectName("pillOk" if br else "pillWarn")
+
+        qol_n = len(installed_qol_packs(gd)) if valid else 0
+        self._lbl_pill_qol.setText(tr("{n}/3 QoL .EXML packs", n=qol_n))
+        self._lbl_pill_qol.setObjectName("pillOk" if qol_n > 0 else "pillWarn")
+
+        for lbl in (self._lbl_pill_mods, self._lbl_pill_hooks, self._lbl_pill_bridge, self._lbl_pill_qol):
+            lbl.style().unpolish(lbl)
+            lbl.style().polish(lbl)
+
+        self.chk_deck_bridge.blockSignals(True)
+        self.chk_deck_bridge.setChecked(bool(self.cfg.quick_menu_bridge_enabled))
+        self.chk_deck_bridge.blockSignals(False)
+        if valid:
+            us = nms_user_settings_mxml(gd)
+            if us.is_file():
+                try:
+                    props, _ = read_user_settings_properties(us)
+                    self.chk_deck_white.setChecked(props.get("AllowWhiteScreenTransitions", "true").lower() == "false")
+                    self.chk_deck_instant.setChecked(props.get("InstantUIInputs", "false").lower() == "true")
+                    self.chk_deck_build.setChecked(props.get("BaseComplexityLimitsEnabled", "true").lower() == "false")
+                except Exception:
+                    pass
+
+    def _on_bridge_toggled(self, checked: bool) -> None:
+        self.cfg.quick_menu_bridge_enabled = bool(checked)
+        self._input_bridge.configure(mode=self.cfg.quick_menu_bridge_mode, keys=self.cfg.quick_menu_bridge_keys)
+        if checked:
+            self._input_bridge.start()
+        else:
+            self._input_bridge.stop()
+        save_config(self.cfg)
+        if self._tray_bridge_act is not None:
+            self._tray_bridge_act.blockSignals(True)
+            self._tray_bridge_act.setChecked(checked)
+            self._tray_bridge_act.blockSignals(False)
+        refresh_qol_studio(self)
+        self._refresh_command_deck()
+
+    def _on_bridge_config_changed(self) -> None:
+        self.cfg.quick_menu_bridge_mode = str(self._cmb_bridge_mode.currentData() or "smart_x")
+        self.cfg.quick_menu_bridge_keys = str(self._cmb_bridge_keys.currentData() or "enter_space")
+        self._input_bridge.configure(mode=self.cfg.quick_menu_bridge_mode, keys=self.cfg.quick_menu_bridge_keys)
+        save_config(self.cfg)
+        refresh_qol_studio(self)
+
+    def _quick_update_user_setting(self, key: str, value: str) -> None:
+        if not self.cfg.game_dir:
+            QMessageBox.warning(self, APP_NAME, tr("Set a valid No Man's Sky folder in Settings first."))
+            return
+        try:
+            write_user_settings_properties(nms_user_settings_mxml(self.cfg.game_dir), {key: value})
+            self.refresh_graphics()
+            refresh_qol_studio(self)
+            self._refresh_command_deck()
+            self._set_status(tr("Updated {k} = {v}", k=key, v=value))
+        except Exception as exc:
+            QMessageBox.warning(self, APP_NAME, str(exc))
+
+    def _quick_update_graphics_setting(self, key: str, value: str) -> None:
+        if not self.cfg.game_dir:
+            QMessageBox.warning(self, APP_NAME, tr("Set a valid No Man's Sky folder in Settings first."))
+            return
+        try:
+            write_graphics_properties(nms_graphics_mxml(self.cfg.game_dir), {key: value})
+            self.refresh_graphics()
+            refresh_qol_studio(self)
+            self._set_status(tr("Updated {k} = {v}", k=key, v=value))
+        except Exception as exc:
+            QMessageBox.warning(self, APP_NAME, str(exc))
+
+    def _preview_qol_pack(self, pack_id: str) -> None:
+        skip_tut = bool(hasattr(self, "chk_qol_skip_tutorial") and self.chk_qol_skip_tutorial.isChecked())
+        dlg = DiffConfirmDialog(tr("Preview QoL Pack (.EXML)"), tr("Generated loose .EXML partial override (plus companion AMUMSS .lua recipe)."), build_pack_preview_text(pack_id, skip_tutorial=skip_tut), self)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self._install_qol_pack_ui(pack_id)
+
+    def _install_qol_pack_ui(self, pack_id: str) -> None:
+        if not is_valid_nms_dir(self.cfg.game_dir):
+            QMessageBox.warning(self, APP_NAME, tr("Set a valid No Man's Sky folder in Settings first."))
+            return
+        skip_tut = bool(hasattr(self, "chk_qol_skip_tutorial") and self.chk_qol_skip_tutorial.isChecked())
+        try:
+            install_qol_pack(Path(self.cfg.game_dir), pack_id, skip_tutorial=skip_tut)
+            self.refresh_mods()
+            refresh_qol_studio(self)
+            self._refresh_command_deck()
+            QMessageBox.information(self, APP_NAME, tr("Installed QoL pack '{pid}' into GAMEDATA/MODS.", pid=pack_id))
+        except Exception as exc:
+            QMessageBox.warning(self, APP_NAME, str(exc))
+
+    def _remove_qol_pack_ui(self, pack_id: str) -> None:
+        if not is_valid_nms_dir(self.cfg.game_dir):
+            return
+        try:
+            remove_qol_pack(Path(self.cfg.game_dir), pack_id)
+            self.refresh_mods()
+            refresh_qol_studio(self)
+            self._refresh_command_deck()
+        except Exception as exc:
+            QMessageBox.warning(self, APP_NAME, str(exc))
+
+    def _install_hook_catalog_item(self, item: Any) -> None:
+        if not is_valid_nms_dir(self.cfg.game_dir):
+            QMessageBox.warning(self, APP_NAME, tr("Set a valid No Man's Sky folder in Settings first."))
+            return
+        gd = Path(self.cfg.game_dir)
+        self._set_status(tr("Installing {name} mod.toml...", name=item.name))
+        self._runner.start(
+            lambda: install_catalog_hook_toml(item, gd),
+            on_ok=lambda p: (
+                refresh_hooks_page(self, verify_exe=True),
+                self.refresh_mods(),
+                QMessageBox.information(self, APP_NAME, tr("Installed {n} -> {p}", n=item.name, p=p)),
+            ),
+            on_err=lambda exc: QMessageBox.warning(self, APP_NAME, str(exc)),
+        )
+
+    def _export_owlpack_dialog(self) -> None:
+        path_str, _ = QFileDialog.getSaveFileName(self, tr("Export Community OwlPack"), str(Path(self.cfg.downloads_dir) / "MySetup.owlnms.json"), "OwlPack (*.owlnms.json);;JSON (*.json)")
+        if not path_str:
+            return
+        gfx_vals = self._collect_gfx_values()
+        us_vals = self._collect_user_values() if self._user_widgets else {}
+        gd = self.cfg.game_dir
+        kbs = read_keybindings(Path(gd) / "Binaries" / "SETTINGS" / "TKGAMESETTINGS.MXML") if gd else {}
+        qols = installed_qol_packs(gd) if gd else []
+        rec_mods = [{"name": m.name, "kind": m.kind} for m in (self._mod_summary.mods if self._mod_summary else [])]
+        export_owlpack(
+            Path(path_str),
+            name=Path(path_str).stem.replace(".owlnms", ""),
+            theme=self.cfg.theme,
+            graphics_overrides=gfx_vals,
+            user_settings_overrides=us_vals,
+            keybindings=kbs,
+            enabled_qol_packs=qols,
+            recommended_mods=rec_mods,
+        )
+        QMessageBox.information(self, APP_NAME, tr("Exported OwlPack to:\n{p}", p=path_str))
+
+    def _import_owlpack_dialog(self) -> None:
+        path_str, _ = QFileDialog.getOpenFileName(self, tr("Import Community OwlPack"), self.cfg.downloads_dir, "OwlPack (*.owlnms.json *.json)")
+        if not path_str:
+            return
+        try:
+            bundle = import_owlpack(Path(path_str))
+        except Exception as exc:
+            QMessageBox.warning(self, APP_NAME, str(exc))
+            return
+        dlg = DiffConfirmDialog(tr("Import OwlPack: {name}", name=bundle.name), tr("Review bundle contents before applying:"), summarize_owlpack(bundle), self)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            if bundle.theme in THEME_MODES:
+                self._apply_live_theme(bundle.theme)
+            if is_valid_nms_dir(self.cfg.game_dir):
+                gd = Path(self.cfg.game_dir)
+                if bundle.graphics_overrides:
+                    write_graphics_properties(nms_graphics_mxml(gd), bundle.graphics_overrides)
+                if bundle.user_settings_overrides:
+                    write_user_settings_properties(nms_user_settings_mxml(gd), bundle.user_settings_overrides)
+                if bundle.keybindings:
+                    write_keybindings(gd / "Binaries" / "SETTINGS" / "TKGAMESETTINGS.MXML", bundle.keybindings)
+                for pid in bundle.enabled_qol_packs:
+                    install_qol_pack(gd, pid)
+                self.refresh_graphics()
+                self.refresh_mods()
+                refresh_qol_studio(self)
+                self._refresh_command_deck()
+            QMessageBox.information(self, APP_NAME, tr("Imported OwlPack '{name}'.", name=bundle.name))
+        except Exception as exc:
+            QMessageBox.warning(self, APP_NAME, str(exc))
 
     # ── Page 1: Mods ─────────────────────────────────────────────────────────
 
@@ -727,6 +1137,35 @@ class OwlNoManSkyWindow(QMainWindow):
         cl.addWidget(self._tbl_col, 1)
         tabs.addTab(tc, tr("Collections"))
 
+        # Curated Community Essential Packs subtab
+        tp = QWidget()
+        tpl = QVBoxLayout(tp)
+        pbar = QHBoxLayout()
+        pbar.addWidget(QLabel(tr("Live-verified Nexus Mods packs for No Man's Sky:")), 1)
+        b_pe = QPushButton(tr("Export My OwlPack"))
+        b_pe.clicked.connect(self._export_owlpack_dialog)
+        b_pi = QPushButton(tr("Import OwlPack"))
+        b_pi.clicked.connect(self._import_owlpack_dialog)
+        pbar.addWidget(b_pe)
+        pbar.addWidget(b_pi)
+        tpl.addLayout(pbar)
+        pack_host = QWidget()
+        pack_lay = QVBoxLayout(pack_host)
+        for cp in COMMUNITY_PACKS:
+            c_box, c_bl = _card(f"{cp.title} — {cp.tagline}")
+            for me in cp.mods:
+                mr = QHBoxLayout()
+                badge = " [HOOK]" if me.kind == "hook" else ""
+                mr.addWidget(QLabel(f"<b>{html.escape(me.name)}{badge}</b> by {html.escape(me.author)} — {html.escape(me.summary)}"), 1)
+                bo = QPushButton(tr("Nexus #{id}", id=me.mod_id))
+                bo.clicked.connect(lambda _=False, u=me.nexus_url: safe_open_url(u))
+                mr.addWidget(bo)
+                c_bl.addLayout(mr)
+            pack_lay.addWidget(c_box)
+        pack_lay.addStretch(1)
+        tpl.addWidget(_scroll(pack_host), 1)
+        tabs.addTab(tp, tr("Curated Packs"))
+
         lay.addWidget(tabs)
         return w
 
@@ -870,6 +1309,31 @@ class OwlNoManSkyWindow(QMainWindow):
             form.addRow(f"<b>{meta.label}</b><br><span style='font-size:10px;opacity:0.7'>{meta.key}</span>", wdg)
         tabs.addTab(_scroll(form_host), tr("Visual Editor"))
 
+        # GCUSERSETTINGSDATA.MXML subtab (UI, Quick-Menu, Comfort & Build Limits)
+        user_host = QWidget()
+        uform = QFormLayout(user_host)
+        for umeta in USER_SETTINGS_SCHEMA:
+            if umeta.kind == "bool":
+                uwdg: QWidget = QCheckBox(umeta.description)
+            elif umeta.kind == "int":
+                sb = QSpinBox()
+                sb.setRange(int(umeta.minimum), int(umeta.maximum))
+                sb.setToolTip(umeta.description)
+                uwdg = sb
+            else:
+                dsb = QDoubleSpinBox()
+                dsb.setRange(umeta.minimum, umeta.maximum)
+                dsb.setDecimals(2)
+                dsb.setToolTip(umeta.description)
+                uwdg = dsb
+            self._user_widgets[umeta.key] = uwdg
+            uform.addRow(f"<b>{umeta.label}</b><br><span style='font-size:10px;opacity:0.7'>{umeta.key}</span>", uwdg)
+        btn_save_user = QPushButton(tr("Save GCUSERSETTINGSDATA.MXML"))
+        btn_save_user.setObjectName("accentButton")
+        btn_save_user.clicked.connect(self._save_user_settings_ui)
+        uform.addRow("", btn_save_user)
+        tabs.addTab(_scroll(user_host), tr("User Settings (Comfort/UI)"))
+
         # Raw XML editor
         raw_host = QWidget()
         rl = QVBoxLayout(raw_host)
@@ -931,6 +1395,51 @@ class OwlNoManSkyWindow(QMainWindow):
                 except ValueError:
                     pass
 
+        us = Path(self.cfg.game_dir) / "Binaries" / "SETTINGS" / "GCUSERSETTINGSDATA.MXML"
+        if us.is_file() and self._user_widgets:
+            try:
+                uprops, _ = read_user_settings_properties(us)
+                for umeta in USER_SETTINGS_SCHEMA:
+                    uval = uprops.get(umeta.key, umeta.default)
+                    uwdg = self._user_widgets[umeta.key]
+                    if isinstance(uwdg, QCheckBox):
+                        uwdg.setChecked(uval.lower() == "true")
+                    elif isinstance(uwdg, QSpinBox):
+                        try:
+                            uwdg.setValue(int(float(uval)))
+                        except ValueError:
+                            pass
+                    elif isinstance(uwdg, QDoubleSpinBox):
+                        try:
+                            uwdg.setValue(float(uval))
+                        except ValueError:
+                            pass
+            except Exception as exc:
+                self._set_status(tr("Invalid GCUSERSETTINGSDATA.MXML: {exc}", exc=exc))
+
+    def _collect_user_values(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for umeta in USER_SETTINGS_SCHEMA:
+            wdg = self._user_widgets.get(umeta.key)
+            if isinstance(wdg, QCheckBox):
+                out[umeta.key] = "true" if wdg.isChecked() else "false"
+            elif isinstance(wdg, QSpinBox):
+                out[umeta.key] = str(wdg.value())
+            elif isinstance(wdg, QDoubleSpinBox):
+                out[umeta.key] = f"{wdg.value():.6f}"
+        return out
+
+    def _save_user_settings_ui(self) -> None:
+        if not self.cfg.game_dir:
+            return
+        try:
+            write_user_settings_properties(nms_user_settings_mxml(self.cfg.game_dir), self._collect_user_values())
+            refresh_qol_studio(self)
+            self._refresh_command_deck()
+            QMessageBox.information(self, APP_NAME, tr("Saved GCUSERSETTINGSDATA.MXML (backup created)."))
+        except Exception as exc:
+            QMessageBox.warning(self, APP_NAME, str(exc))
+
     def _collect_gfx_values(self) -> dict[str, str]:
         out: dict[str, str] = {}
         for meta in GRAPHICS_SCHEMA:
@@ -953,29 +1462,55 @@ class OwlNoManSkyWindow(QMainWindow):
 
     def _apply_selected_preset(self) -> None:
         idx = self._cmb_preset.currentIndex()
-        if not (0 <= idx < len(self._presets)) or not self.cfg.game_dir:
+        if not (0 <= idx < len(self._presets)):
             return
-        preset = self._presets[idx]
+        self._apply_preset_dict(self._presets[idx])
+
+    def _apply_preset_dict(self, preset: dict[str, Any]) -> None:
+        if not self.cfg.game_dir:
+            QMessageBox.warning(self, APP_NAME, tr("Set a valid No Man's Sky folder in Settings first."))
+            return
         updates = dict(preset["values"])
-        if preset.get("id") in ("balanced", "high_fps", "ultra_wide"):
+        if preset.get("id") in ("balanced", "welcoming_fast_start", "high_fps", "ultra_wide"):
             hi, lo = recommend_cpu_threads()
             updates["NumHighThreads"] = str(hi)
             updates["NumLowThreads"] = str(lo)
+        user_updates = dict(preset.get("user_settings") or {})
+        qol_ids = list(preset.get("qol_packs") or [])
+        enable_br = bool(preset.get("enable_bridge"))
         gfx = nms_graphics_mxml(self.cfg.game_dir)
         before = read_mxml_text(gfx) if gfx.is_file() else ""
         _, root = read_graphics_properties(gfx) if gfx.is_file() else ({}, None)
         import xml.etree.ElementTree as ET
         after = build_updated_graphics_xml(root if root is not None else ET.Element("Data", {"template": "TkGraphicsSettings"}), updates)
+        extra_lines = []
+        if user_updates:
+            extra_lines.append("\n--- GCUSERSETTINGSDATA.MXML updates ---")
+            extra_lines.extend(f"+ {k} = {v}" for k, v in user_updates.items())
+        if qol_ids:
+            extra_lines.append(f"\n--- QoL .EXML packs to install: {', '.join(qol_ids)} ---")
+        if enable_br:
+            extra_lines.append("\n--- Will enable X Quick-Menu Enter/Space Confirm Bridge ---")
+        diff_body = unified_diff_text(before, after) + ("\n" + "\n".join(extra_lines) if extra_lines else "")
         dlg = DiffConfirmDialog(
             tr("Apply Preset: {name}", name=preset["name"]),
             preset.get("description", ""),
-            unified_diff_text(before, after),
+            diff_body,
             self,
         )
         if dlg.exec() == QDialog.DialogCode.Accepted:
             try:
                 write_graphics_properties(gfx, updates, allow_readonly_override=False)
+                if user_updates:
+                    write_user_settings_properties(nms_user_settings_mxml(self.cfg.game_dir), user_updates)
+                for pid in qol_ids:
+                    install_qol_pack(Path(self.cfg.game_dir), pid)
+                if enable_br:
+                    self._on_bridge_toggled(True)
                 self.refresh_graphics()
+                self.refresh_mods()
+                refresh_qol_studio(self)
+                self._refresh_command_deck()
                 self._set_status(tr("Applied preset '{name}'.", name=preset["name"]))
             except Exception as exc:
                 QMessageBox.warning(self, APP_NAME, str(exc))
@@ -1515,7 +2050,8 @@ class OwlNoManSkyWindow(QMainWindow):
         self._cmb_theme = QComboBox()
         for m in THEME_MODES:
             self._cmb_theme.addItem(THEME_LABELS[m], m)
-        self._cmb_theme.setCurrentIndex(max(0, list(THEME_MODES).index(self.cfg.theme) if self.cfg.theme in THEME_MODES else 2))
+        ti = self._cmb_theme.findData(self.cfg.theme if self.cfg.theme in THEME_MODES else "atlas")
+        self._cmb_theme.setCurrentIndex(max(0, ti))
         form.addRow(tr("Theme:"), self._cmb_theme)
 
         self._cmb_lang = QComboBox()
@@ -1604,14 +2140,15 @@ class OwlNoManSkyWindow(QMainWindow):
         except Exception as exc:
             emit_exception("Failed updating autostart", exc)
         save_config(self.cfg)
-        qss, pal = build_qss(self.cfg.theme)
-        self._app.setPalette(build_qpalette(pal))
-        self._app.setStyleSheet(qss)
+        self._apply_live_theme(self.cfg.theme)
         self._sync_tray_autostart()
         self._refresh_header_state()
         self.refresh_mods()
         self.refresh_graphics()
         self.refresh_saves()
+        refresh_qol_studio(self)
+        refresh_hooks_page(self, verify_exe=False)
+        self._refresh_command_deck()
         self._set_status(tr("Settings saved."))
 
     # ── System Tray, Sensors & Startup Checks ────────────────────────────────
@@ -1627,6 +2164,10 @@ class OwlNoManSkyWindow(QMainWindow):
         act_show.triggered.connect(lambda: (self.showNormal(), self.raise_(), self.activateWindow()))
         act_launch = menu.addAction(tr("Launch No Man's Sky"))
         act_launch.triggered.connect(self._launch_game)
+        self._tray_bridge_act = menu.addAction(tr("Quick-Menu Enter/Space Bridge"))
+        self._tray_bridge_act.setCheckable(True)
+        self._tray_bridge_act.setChecked(bool(self.cfg.quick_menu_bridge_enabled))
+        self._tray_bridge_act.toggled.connect(self._on_bridge_toggled)
         self._tray_autostart_act = menu.addAction(tr("Run on startup"))
         self._tray_autostart_act.setCheckable(True)
         self._tray_autostart_act.setChecked(is_autostart_enabled())
@@ -1665,6 +2206,7 @@ class OwlNoManSkyWindow(QMainWindow):
 
     def _quit_completely(self) -> None:
         self._quitting = True
+        self._input_bridge.stop()
         if self._watch_handle is not None:
             self._watch_handle.cancel()
             self._watch_handle = None
@@ -1678,6 +2220,7 @@ class OwlNoManSkyWindow(QMainWindow):
             self.hide()
             self.notify_tray(tr("OwlNoManSky is still running in the system tray."))
             return
+        self._input_bridge.stop()
         if self._watch_handle is not None:
             self._watch_handle.cancel()
             self._watch_handle = None

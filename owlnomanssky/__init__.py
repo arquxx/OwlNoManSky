@@ -1,6 +1,6 @@
 """OwlNoManSky - No Man's Sky Mod Manager, MXML Studio, Save Guard & Vulkan Suite."""
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 APP_NAME = "OwlNoManSky"
 GITHUB_REPO = "arquxx/OwlNoManSky"
 
