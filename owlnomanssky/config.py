@@ -245,7 +245,8 @@ def detect_edition_for_path(game_dir: str) -> str:
         return "gamepass"
     if "gog" in low:
         return "gog"
-    if "compatdata" in low or (sys.platform.startswith("linux") and "no man" in low):
+    is_win_drive = len(game_dir) >= 2 and game_dir[1] == ":" and game_dir[0].isalpha()
+    if "compatdata" in low or (sys.platform.startswith("linux") and not is_win_drive and "no man" in low):
         return "linux_proton"
     return "steam"
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.1 — Cross-Platform Path Detection Fix
+
+- Fixed `detect_edition_for_path()` so Windows drive paths are classified as `steam` even when evaluated on Linux.
+
 ## v1.0.0 — Initial Public Release
 
 - Modern No Man's Sky 5.50+ (`GAMEDATA/MODS/` & `GCMODSETTINGS.MXML`) mod manager with conflict detection and legacy `PCBANKS/MODS` + `DISABLEMODS.TXT` migration.

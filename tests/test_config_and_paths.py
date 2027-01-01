@@ -30,6 +30,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.detect_edition_for_path(r"C:\XboxGames\No Man's Sky\Content"), "gamepass")
         self.assertEqual(config.detect_edition_for_path(r"C:\GOG Games\No Man's Sky"), "gog")
         self.assertEqual(config.detect_edition_for_path(r"F:\SteamLibrary\steamapps\common\No Man's Sky"), "steam")
+        self.assertEqual(config.detect_edition_for_path("/opt/steam/steamapps/compatdata/275850/pfx"), "linux_proton")
         self.assertEqual(config.default_launch_url("steam"), "steam://rungameid/275850")
         self.assertEqual(config.default_launch_url("gog"), "goggalaxy://openGameView/1446213994")
 
